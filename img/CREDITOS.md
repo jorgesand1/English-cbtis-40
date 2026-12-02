@@ -56,3 +56,13 @@ Las fotos `u6-*.jpg` (Unidad 6) son de [Unsplash](https://unsplash.com) (licenci
 | u6-water.jpg | Brendan Church | [ver](https://unsplash.com/photos/person-holding-bottle-pouring-water-on-drinking-glass-4bFKX8G419Q) |
 | u6-rain.jpg | Raychel Sanner | [ver](https://unsplash.com/photos/paved-road-under-dark-storm-clouds-MnnXMvs4cQo) |
 | u6-uniform.jpg | Assad Tanoli | [ver](https://unsplash.com/photos/a-group-of-young-men-sitting-at-desks-in-a-classroom-DreH1YbP1js) |
+
+Las fotos `u8-*.jpg` (Unidad 8) son de [Unsplash](https://unsplash.com) (licencia de Unsplash, uso libre).
+
+| Archivo | Fotógrafo | Foto original |
+|---|---|---|
+| u8-challenging.jpg | Patrick Hodskins | [ver](https://unsplash.com/photos/man-doing-rock-climbing-bl9Afg3TFLo) |
+| u8-opportunities.jpg | Lan Gao | [ver](https://unsplash.com/photos/an-open-door-in-a-dark-room-with-light-coming-in-KBuWjEVavM8) |
+| u8-rewards.jpg | Giorgio Trovato | [ver](https://unsplash.com/photos/yellow-and-white-trophy-_XTY6lD8jgM) |
+| u8-subtitles.jpg | Onur Binay | [ver](https://unsplash.com/photos/a-laptop-with-a-cartoon-character-on-the-screen-1tTpPS3NF6E) |
+| u8-little-by-little.jpg | Jukan Tateisi | [ver](https://unsplash.com/photos/toddlers-standing-in-front-of-beige-concrete-stair-bJhT_8nbUA0) |
