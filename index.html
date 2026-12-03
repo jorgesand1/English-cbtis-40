@@ -306,6 +306,13 @@
     <div id="audioDiagnosticBox" style="display:none;margin-top:10px;background:var(--board-dark);border:1px solid var(--line);border-radius:8px;padding:14px;font-size:13px;color:var(--chalk-dim);white-space:pre-wrap;"></div>
   </header>
 
+  <!-- Canciones de diciembre: grabaciones de 2 canciones por grupo (archivos en audio/diciembre/). Se configura en SONGS_DEC. -->
+  <details class="card group-audios" id="songsDec" style="display:none;">
+    <summary>🎶 Canciones de diciembre — 5.º semestre</summary>
+    <p class="audio-hint" style="margin:10px 0 14px;">Escucha cómo cantó tu grupo y los demás grupos. Pon atención a la pronunciación y canta junto con la grabación.</p>
+    <div id="songsDecList"></div>
+  </details>
+
   <!-- Concurso de canción: audios de los grupos de 5.º semestre (archivos en audio/). Se configura en SONG_CONTEST. -->
   <details class="card group-audios" id="songContest" style="display:none;">
     <summary>🎤 Concurso de canción — 5.º semestre</summary>
@@ -409,6 +416,17 @@
     return dbPromise;
   }
   getDb().catch(() => {});
+
+  // ---------- Canciones de diciembre ----------
+  const SONGS_DEC = {
+    teacherId: 'jorge',
+    groups: ['5AVC', '5AVG', '5AVM', '5AVP']   // agrega '5AVE' cuando subas audio/diciembre/5AVE.mp3
+  };
+  document.getElementById('songsDecList').innerHTML = SONGS_DEC.groups.map(g => `
+    <div class="group-audio-item">
+      <div class="group-audio-name">${g}</div>
+      <audio controls preload="none" src="audio/diciembre/${g}.mp3"></audio>
+    </div>`).join('');
 
   // ---------- Concurso de canción ----------
   // Para anunciar al ganador: escribe su grupo en "winner" y, si quieres, los puntajes (1 a 5).
@@ -4330,6 +4348,7 @@ function startSession(){
   document.getElementById('appContent').style.display = 'block';
   // El concurso de canción es solo de los grupos del Profr. Jorge Sandoval
   document.getElementById('songContest').style.display = SONG_CONTEST.teacherId === teacherId ? 'block' : 'none';
+  document.getElementById('songsDec').style.display = SONGS_DEC.teacherId === teacherId ? 'block' : 'none';
   openUnit(visibleUnits().find(u => !unitIsClosed(u)) || visibleUnits()[0] || null);
   loadStudentProgress();
   syncCloudProgress();
