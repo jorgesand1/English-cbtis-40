@@ -308,7 +308,7 @@
 
   <!-- Concurso de canción: audios de los grupos de 5.º semestre (archivos en audio/). Se configura en SONG_CONTEST. -->
   <details class="card group-audios" id="songContest" style="display:none;">
-    <summary>🎤 Concurso de canción — 5.º semestre</summary>
+    <summary id="songTitle">🎤 Concurso de canción — 5.º semestre</summary>
     <div id="songWinner"></div>
     <p class="audio-hint" style="margin:10px 0 14px;">Escucha a tu grupo y a los demás grupos. Reacciona a los que más te gusten.</p>
     <div id="songList"></div>
@@ -412,11 +412,17 @@
 
   // ---------- Concurso de canción ----------
   // Para anunciar al ganador: escribe su grupo en "winner" y, si quieres, los puntajes (1 a 5).
+  // Un concurso por mes. Cada uno guarda sus audios en su carpeta
+  // (audio/<folder>/<grupo>.mp3) y sus reacciones aparte (por id).
+  // Octubre 2026: ganó 5AVC (audios en audio/oct-2026/).
   const SONG_CONTEST = {
-    id: 'cancion-oct-2026',
+    id: 'cancion-dic-2026',
+    title: 'Concurso de canción — diciembre',
+    folder: 'dic-2026',
     teacherId: 'jorge',      // solo aparece para los alumnos de este profesor
     groups: ['5AVC', '5AVE', '5AVG', '5AVM', '5AVP'],
-    winner: '5AVC',          // grupo ganador (null = sin anunciar)
+    winner: null,            // grupo ganador (null = sin anunciar)
+    prize: '',               // ej. 'Se ganaron el convivio.'
     scores: null             // ej. { '5AVG': { pronunciation: 5, lyrics: 5, participation: 4 }, ... }
   };
   const SONG_EMOJIS = ['👏', '🔥', '❤️', '😂'];
@@ -428,10 +434,11 @@
   function renderSongContest(){
     const list = document.getElementById('songList');
     if (!list) return;
+    if (SONG_CONTEST.title) document.getElementById('songTitle').textContent = '🎤 ' + SONG_CONTEST.title;
     list.innerHTML = SONG_CONTEST.groups.map(g => `
       <div class="group-audio-item${SONG_CONTEST.winner === g ? ' winner' : ''}">
         <div class="group-audio-name">${SONG_CONTEST.winner === g ? '👑 ' : ''}${g}${SONG_CONTEST.winner === g ? ' <span class="winner-badge">WINNER</span>' : ''}</div>
-        <audio controls preload="none" src="audio/${g}.mp3"></audio>
+        <audio controls preload="none" src="audio/${SONG_CONTEST.folder}/${g}.mp3"></audio>
         ${songReactionsOk ? `<div class="song-reacts">${SONG_EMOJIS.map(e =>
           `<button type="button" class="${songMine(g, e) ? 'mine' : ''}" data-g="${g}" data-e="${e}">${e} ${(songCounts[g] && songCounts[g][e]) || ''}</button>`
         ).join('')}</div>` : ''}
@@ -451,7 +458,7 @@
         rows.map(r => `<tr><td>${r.g}${r.g === SONG_CONTEST.winner ? ' 👑' : ''}</td><td>${r.s.pronunciation ?? '—'}</td><td>${r.s.lyrics ?? '—'}</td><td>${r.s.participation ?? '—'}</td><td><b>${r.total}</b></td></tr>`).join('')
       }</tbody></table>`;
     }
-    w.innerHTML = `<div class="song-winner"><b>👑 WINNER: ${SONG_CONTEST.winner}</b><br> Felicidades, se ganaron el convivio.${table}</div>`;
+    w.innerHTML = `<div class="song-winner"><b>👑 WINNER: ${SONG_CONTEST.winner}</b><br> ¡Felicidades! ${SONG_CONTEST.prize || ''}${table}</div>`;
   }
   async function loadSongReactions(){
     if (songLoaded) return; songLoaded = true;
