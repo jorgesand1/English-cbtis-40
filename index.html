@@ -2511,6 +2511,8 @@ function pronAttemptsUsed(key){ return pronAttempts[`${studentNameKey}|${key}`] 
 // Última evaluación de Azure de cada grabación (`${unitId}:${i}`), en versión
 // corta para guardarla con el avance y volver a mostrarla al reabrir la unidad.
 const pronResults = {};
+// Veces seguidas que Azure no entendió nada en cada pregunta (`${unitId}:${i}`).
+const azureMisses = {};
 function slimPron(res){
   const pa = p => p ? { AccuracyScore: p.AccuracyScore, ErrorType: p.ErrorType } : {};
   return {
@@ -2662,11 +2664,14 @@ async function azurePronunciation(referenceText, onListening, onScoring){
   } catch (e) { mic.stop(); throw e; }
   const cfg = sdk.SpeechConfig.fromAuthorizationToken(auth.token, auth.region);
   cfg.speechRecognitionLanguage = 'en-US';
-  cfg.setProperty(sdk.PropertyId.SpeechServiceConnection_InitialSilenceTimeoutMs, '8000');
+  // En preguntas abiertas el alumno piensa antes de hablar: más tiempo antes
+  // de que Azure se rinda por silencio (con 8 s muchos salían "No te escuché").
+  const openAnswer = !referenceText;
+  cfg.setProperty(sdk.PropertyId.SpeechServiceConnection_InitialSilenceTimeoutMs, openAnswer ? '15000' : '8000');
   const pushStream = sdk.AudioInputStream.createPushStream(sdk.AudioStreamFormat.getWaveFormatPCM(16000, 16, 1));
   mic.attach(pushStream);
   const recognizer = new sdk.SpeechRecognizer(cfg, sdk.AudioConfig.fromStreamInput(pushStream));
-  const guard = setTimeout(() => mic.stop(), 20000);  // nunca dejar el micrófono abierto
+  const guard = setTimeout(() => mic.stop(), openAnswer ? 30000 : 20000);  // nunca dejar el micrófono abierto
   // Al terminar de hablar se suelta el micrófono de una vez (el iPhone no deja
   // grabar en otra pregunta mientras siga abierto) y Azure califica antes.
   recognizer.speechEndDetected = () => { mic.stop(); if (onScoring) onScoring(); };
@@ -2684,8 +2689,9 @@ async function azurePronunciation(referenceText, onListening, onScoring){
       clearTimeout(guard); mic.stop();
       recognizer.close();
       // Solo ruido (Azure devuelve "." o nada): igual que si no hubiera hablado.
+      const qKind = openAnswer ? 'abierta' : 'frase';
       if (r.reason === sdk.ResultReason.RecognizedSpeech && !/[a-z]/i.test(r.text || '')){
-        logAzureUsage(noVoiceKind(), (r.duration || 0) / 1e7);
+        logAzureUsage(noVoiceKind(`punto:${qKind}`), (r.duration || 0) / 1e7);
         resolve(null);
       } else if (r.reason === sdk.ResultReason.RecognizedSpeech){
         const pr = sdk.PronunciationAssessmentResult.fromResult(r);
@@ -2700,7 +2706,14 @@ async function azurePronunciation(referenceText, onListening, onScoring){
           words: (pr.detailResult && pr.detailResult.Words) || []
         });
       } else if (r.reason === sdk.ResultReason.NoMatch){
-        logAzureUsage(noVoiceKind(), (r.duration || 0) / 1e7);
+        let why = 'otro';
+        try {
+          const nm = sdk.NoMatchDetails.fromResult(r).reason;
+          why = nm === sdk.NoMatchReason.InitialSilenceTimeout ? 'silencio'
+            : nm === sdk.NoMatchReason.InitialBabbleTimeout ? 'ruido'
+            : nm === sdk.NoMatchReason.NotRecognized ? 'noentendio' : 'otro';
+        } catch (e) {}
+        logAzureUsage(noVoiceKind(`${why}:${qKind}`), (r.duration || 0) / 1e7);
         resolve(null);
       } else {
         const c = sdk.CancellationDetails.fromResult(r);
@@ -2766,11 +2779,13 @@ const SOUND_TIPS = {
 // azureUsage en Firestore). Si falla, no afecta al alumno.
 // Para el panel: intentos donde Azure no oyó voz, separando si el micrófono
 // no mandó nada (mudo) o sí llegó sonido. Incluye el tipo de teléfono.
-function noVoiceKind(){
+function noVoiceKind(detail){
   const ua = navigator.userAgent || '';
   const dev = /iPhone|iPad|iPod/.test(ua) ? (/CriOS/.test(ua) ? 'iphone-chrome' : /FxiOS/.test(ua) ? 'iphone-firefox' : 'iphone-safari')
     : /Android/.test(ua) ? 'android' : 'otro';
-  return `${lastMicPeak >= 0 && lastMicPeak < MIC_SILENT ? 'nomatch-mudo' : 'nomatch-voz'}:${dev}`;
+  const mudo = lastMicPeak >= 0 && lastMicPeak < MIC_SILENT;
+  // Motivo y nivel del micrófono solo en "voz" (el panel agrupa "mudo" por teléfono).
+  return mudo ? `nomatch-mudo:${dev}` : `nomatch-voz:${dev}${detail ? ':' + detail : ''}:p${Math.round(lastMicPeak * 100)}`;
 }
 // Mensaje cuando Azure no escuchó nada.
 function noVoiceMessage(again){
@@ -3525,13 +3540,25 @@ function renderQuiz(){
           status.textContent = 'Preparando micrófono... espera';
           try {
             const res = await azurePronunciation(q.mode === 'open' ? '' : (q.targetText || ''),
-              () => { status.textContent = '🎙️ Listening... speak now (di la palabra una sola vez)'; },
+              () => { status.textContent = q.mode === 'open'
+                ? '🎙️ Listening... di tu oración completa (tienes unos segundos para pensar)'
+                : '🎙️ Listening... speak now (dilo una sola vez)'; },
               () => { status.textContent = '⏳ Evaluando tu pronunciación... (no repitas)'; });
             recBtn.classList.remove('recording');
             if (!res || !res.text) {
-              status.textContent = noVoiceMessage('Toca Record otra vez');
+              // Si Azure no le entiende 2 veces seguidas y el teléfono tiene su
+              // propio reconocimiento, el siguiente intento usa ese (no califica
+              // pronunciación, pero el alumno puede contestar y avanzar).
+              azureMisses[pronKey] = (azureMisses[pronKey] || 0) + 1;
+              const mudo = lastMicPeak >= 0 && lastMicPeak < MIC_SILENT;
+              if (!mudo && SR && azureMisses[pronKey] >= 2) {
+                status.textContent = 'No se pudo escuchar bien. Toca 🎤 Record otra vez: ahora usaremos el reconocimiento de voz de tu teléfono.';
+              } else {
+                status.textContent = noVoiceMessage('Toca Record otra vez');
+              }
               return;
             }
+            azureMisses[pronKey] = 0;
             logAzureUsage('ok', res.seconds);
             userAnswers[i] = res.text;
             transcriptBox.textContent = `"${res.text}"`;
@@ -3554,9 +3581,14 @@ function renderQuiz(){
         };
         recBtn.onclick = () => {
           if (!azureEnabled() || !(useAzure || webSpeechFailed)) return webSpeechClick();
+          const mudo = lastMicPeak >= 0 && lastMicPeak < MIC_SILENT;
+          if (SR && (azureMisses[pronKey] || 0) >= 2 && !mudo) return webSpeechClick();
           if (pronAttemptsUsed(pronKey) < AZURE_MAX_ATTEMPTS) return azureClick();
-          // Con Azure, cada pregunta tiene 3 intentos y ya.
-          status.textContent = 'Ya usaste tus 3 intentos en esta pregunta. Se queda tu último intento.';
+          // Con Azure, cada pregunta tiene 3 evaluaciones. Después puede seguir
+          // grabando con el reconocimiento del teléfono (gratis, sin calificar
+          // pronunciación) para corregir su respuesta.
+          if (SR) return webSpeechClick();
+          status.textContent = 'Ya usaste tus 3 evaluaciones de pronunciación en esta pregunta. Se queda tu último intento.';
         };
 
         // Al volver a abrir la unidad: que se vea que ya la grabó.
