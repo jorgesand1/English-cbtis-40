@@ -4361,14 +4361,24 @@ function startSession(){
   const info = box.querySelector('#genInfo'), btn = box.querySelector('#genBtn'), st = box.querySelector('#genStatus');
   const items = ttsAllItems();
   const missing = [];
+  // Se revisan de 10 en 10 (antes uno por uno: con cientos de audios tardaba
+  // más de un minuto y el botón seguía gris, 3 dic 2026).
   (async () => {
-    for (const [file, it] of items) {
-      try { const r = await fetch(TTS_DIR + file, { method: 'HEAD', cache: 'no-store' }); if (!r.ok) missing.push([file, it]); }
-      catch (e) { missing.push([file, it]); }
+    const list = [...items];
+    let checked = 0;
+    for (let k = 0; k < list.length; k += 10) {
+      await Promise.all(list.slice(k, k + 10).map(async ([file, it]) => {
+        try { const r = await fetch(TTS_DIR + file, { method: 'HEAD', cache: 'no-store' }); if (!r.ok) missing.push([file, it]); }
+        catch (e) { missing.push([file, it]); }
+        checked++;
+      }));
+      info.textContent = `Revisando qué audios faltan... ${checked} de ${list.length}`;
     }
-    info.textContent = `La plataforma lee ${items.size} textos. Faltan ${missing.length} audios.`;
+    info.textContent = `La plataforma lee ${items.size} textos. Faltan ${missing.length} audios.` +
+      (missing.length ? '' : ' Todo está completo: no hay nada que generar.');
     btn.disabled = !missing.length;
   })();
+  const timeout = (ms, what) => new Promise((_, bad) => setTimeout(() => bad(new Error(what + ' tardó demasiado. Revisa tu internet y vuelve a intentar.')), ms));
   const loadJsZip = () => window.JSZip ? Promise.resolve() : new Promise((ok, bad) => {
     const el = document.createElement('script');
     el.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
@@ -4378,10 +4388,15 @@ function startSession(){
   const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   btn.onclick = async () => {
     btn.disabled = true;
+    st.textContent = 'Conectando con Azure... espera';
     try {
-      const [SDK, tok] = await Promise.all([loadSpeechSdk(), getAzureToken(), loadJsZip()]).then(r => [r[0], r[1]]);
+      const [SDK, tok] = await Promise.race([
+        Promise.all([loadSpeechSdk(), getAzureToken(), loadJsZip()]).then(r => [r[0], r[1]]),
+        timeout(30000, 'La conexión con Azure')
+      ]);
+      st.textContent = `Generando... 0 de ${missing.length}`;
       const zip = new JSZip();
-      let done = 0, failed = 0;
+      let done = 0, failed = 0, lastErr = null;
       for (const [file, it] of missing) {
         const t = await getAzureToken();
         const cfg = SDK.SpeechConfig.fromAuthorizationToken(t.token, t.region);
@@ -4390,11 +4405,12 @@ function startSession(){
         const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><voice name="${it.voice}">` +
           (it.slow ? `<prosody rate="-40%">${esc(it.text)}</prosody>` : esc(it.text)) + `</voice></speak>`;
         try {
-          const data = await new Promise((ok, bad) => synth.speakSsmlAsync(ssml,
-            r => r.audioData && r.audioData.byteLength ? ok(r.audioData) : bad(new Error(r.errorDetails || 'sin audio')), bad));
+          const data = await Promise.race([new Promise((ok, bad) => synth.speakSsmlAsync(ssml,
+            r => r.audioData && r.audioData.byteLength ? ok(r.audioData) : bad(new Error(r.errorDetails || 'sin audio')), bad)),
+            timeout(30000, 'Un audio')]);
           zip.file('audio-tts/' + file, data);
           done++;
-        } catch (e) { failed++; console.warn(file, e); }
+        } catch (e) { failed++; lastErr = e; console.warn(file, e); }
         synth.close();
         st.textContent = `Generando... ${done + failed} de ${missing.length}${failed ? ` (${failed} con error)` : ''}`;
       }
@@ -4405,7 +4421,10 @@ function startSession(){
         a.download = 'audios-plataforma.zip';
         a.click();
       }
-      st.textContent = `✓ Listo: ${done} audios en audios-plataforma.zip${failed ? ` · ${failed} con error` : ''}. Mándale el ZIP a Claude en el hilo de soporte técnico.`;
+      st.textContent = done
+        ? `✓ Listo: ${done} audios en audios-plataforma.zip (revisa tus Descargas)${failed ? ` · ${failed} con error` : ''}. Mándale el ZIP a Claude en el hilo de la plataforma.`
+        : `⚠ No se generó ningún audio. Error: ${lastErr && lastErr.message || 'desconocido'}`;
+      btn.disabled = false;
     } catch (e) {
       st.textContent = '⚠ No se pudo: ' + (e && e.message || e);
       btn.disabled = false;
