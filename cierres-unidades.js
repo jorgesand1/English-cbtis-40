@@ -18,7 +18,10 @@ window.UNIT_CLOSINGS = {
     'diag-5': '2026-11-12',
     // Unidades 5 y 6 — se cierran el jueves 26 nov 2026 a las 10:00 p.m.
     'unit5-ingles5': '2026-11-26T22:00',
-    'unit6-ingles5': '2026-11-26T22:00'
+    'unit6-ingles5': '2026-11-26T22:00',
+    // 2.º parcial (Unidades 8 y 9) — cerradas el lunes 14 dic 2026 a la 1:15 p.m. para sacar calificaciones
+    'unit8-ingles5': '2026-12-14T13:15',
+    'unit9-ingles5': '2026-12-14T13:15'
   },
   esposa: {}
 };
