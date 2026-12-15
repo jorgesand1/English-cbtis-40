@@ -77,6 +77,10 @@
   .card.locked .options,
   .card.locked .unscramble-bank,
   .card.locked .answer-builder{pointer-events:none;}
+  .mic-meter{height:8px;background:var(--board-dark,#16241d);border-radius:6px;overflow:hidden;margin:10px 0 4px;max-width:320px;}
+  .mic-meter-fill{height:100%;width:0;background:var(--accent-green,#7cb86a);transition:width .1s;}
+  .clip-review{margin:10px 0;}
+  .clip-review audio{width:100%;max-width:360px;display:block;margin-bottom:6px;}
   /* El micrófono sigue disponible aunque la pregunta ya esté bien:
      pueden seguir practicando sin que cambie su calificación. */
   .q-meta{font-size:12px;color:var(--accent-yellow);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;font-weight:600;}
@@ -2797,7 +2801,10 @@ function startMicCapture(){
     proc = ctx.createScriptProcessor(4096, 1, 1);
     proc.onaudioprocess = e => {
       const data = e.inputBuffer.getChannelData(0);
-      for (let k = 0; k < data.length; k += 8) { const v = Math.abs(data[k]); if (v > lastMicPeak) lastMicPeak = v; }
+      let blockPeak = 0;
+      for (let k = 0; k < data.length; k += 8) { const v = Math.abs(data[k]); if (v > blockPeak) blockPeak = v; }
+      micLevelNow = blockPeak;
+      if (blockPeak > lastMicPeak) lastMicPeak = blockPeak;
       const pcm = toPcm16k(data, ctx.sampleRate);
       if (push) push.write(pcm); else pending.push(pcm);
     };
@@ -2847,11 +2854,14 @@ async function azurePronunciation(referenceText, onListening, onScoring){
   } catch (e) { mic.stop(); throw e; }
   const cfg = sdk.SpeechConfig.fromAuthorizationToken(auth.token, auth.region);
   cfg.speechRecognitionLanguage = 'en-US';
-  cfg.setProperty(sdk.PropertyId.SpeechServiceConnection_InitialSilenceTimeoutMs, '8000');
+  // En preguntas abiertas el alumno piensa antes de hablar: más tiempo antes
+  // de que Azure se rinda por silencio (con 8 s muchos salían "No te escuché").
+  const openAnswer = !referenceText;
+  cfg.setProperty(sdk.PropertyId.SpeechServiceConnection_InitialSilenceTimeoutMs, openAnswer ? '15000' : '8000');
   const pushStream = sdk.AudioInputStream.createPushStream(sdk.AudioStreamFormat.getWaveFormatPCM(16000, 16, 1));
   mic.attach(pushStream);
   const recognizer = new sdk.SpeechRecognizer(cfg, sdk.AudioConfig.fromStreamInput(pushStream));
-  const guard = setTimeout(() => mic.stop(), 20000);  // nunca dejar el micrófono abierto
+  const guard = setTimeout(() => mic.stop(), openAnswer ? 30000 : 20000);  // nunca dejar el micrófono abierto
   // Al terminar de hablar se suelta el micrófono de una vez (el iPhone no deja
   // grabar en otra pregunta mientras siga abierto) y Azure califica antes.
   recognizer.speechEndDetected = () => { mic.stop(); if (onScoring) onScoring(); };
@@ -2869,8 +2879,9 @@ async function azurePronunciation(referenceText, onListening, onScoring){
       clearTimeout(guard); mic.stop();
       recognizer.close();
       // Solo ruido (Azure devuelve "." o nada): igual que si no hubiera hablado.
+      const qKind = openAnswer ? 'abierta' : 'frase';
       if (r.reason === sdk.ResultReason.RecognizedSpeech && !/[a-z]/i.test(r.text || '')){
-        logAzureUsage(noVoiceKind(), (r.duration || 0) / 1e7);
+        logAzureUsage(noVoiceKind(`punto:${qKind}`), (r.duration || 0) / 1e7);
         resolve(null);
       } else if (r.reason === sdk.ResultReason.RecognizedSpeech){
         const pr = sdk.PronunciationAssessmentResult.fromResult(r);
@@ -2885,7 +2896,14 @@ async function azurePronunciation(referenceText, onListening, onScoring){
           words: (pr.detailResult && pr.detailResult.Words) || []
         });
       } else if (r.reason === sdk.ResultReason.NoMatch){
-        logAzureUsage(noVoiceKind(), (r.duration || 0) / 1e7);
+        let why = 'otro';
+        try {
+          const nm = sdk.NoMatchDetails.fromResult(r).reason;
+          why = nm === sdk.NoMatchReason.InitialSilenceTimeout ? 'silencio'
+            : nm === sdk.NoMatchReason.InitialBabbleTimeout ? 'ruido'
+            : nm === sdk.NoMatchReason.NotRecognized ? 'noentendio' : 'otro';
+        } catch (e) {}
+        logAzureUsage(noVoiceKind(`${why}:${qKind}`), (r.duration || 0) / 1e7);
         resolve(null);
       } else {
         const c = sdk.CancellationDetails.fromResult(r);
@@ -2898,6 +2916,91 @@ async function azurePronunciation(referenceText, onListening, onScoring){
     }, err => { clearTimeout(guard); mic.stop(); recognizer.close(); reject(new Error(String(err))); });
   });
 }
+/* ---------- Grabar → Escúchate → Enviar (15 dic 2026) ----------
+   En muchos teléfonos el audio que se mandaba EN VIVO a Azure llegaba mal y
+   salía "No te escuché" (≈60 % en diciembre). Ahora se graba la frase
+   completa en el teléfono, el alumno la escucha y luego se manda el archivo
+   ya terminado (WAV 16 kHz) para que Azure lo califique. */
+let micLevelNow = 0;   // volumen del último pedacito de audio (para la barrita)
+function encodeWav16k(chunks){
+  const total = chunks.reduce((n, c) => n + c.byteLength, 0);
+  const buf = new ArrayBuffer(44 + total);
+  const v = new DataView(buf);
+  const str = (o, t) => { for (let k = 0; k < t.length; k++) v.setUint8(o + k, t.charCodeAt(k)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + total, true); str(8, 'WAVE');
+  str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, total, true);
+  let off = 44;
+  chunks.forEach(c => { new Uint8Array(buf, off, c.byteLength).set(new Uint8Array(c)); off += c.byteLength; });
+  return { blob: new Blob([buf], { type: 'audio/wav' }), seconds: total / 32000 };
+}
+// Empieza a grabar (llamar directo desde el toque). stop() devuelve el WAV.
+function startClip(){
+  const mic = startMicCapture();
+  const chunks = [];
+  mic.attach({ write: b => chunks.push(b), close(){} });
+  return { ready: mic.ready, stop(){ mic.stop(); return encodeWav16k(chunks); } };
+}
+const AZURE_REST_PATH = '/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=detailed';
+function pronHeader(ref){
+  const json = JSON.stringify({ ReferenceText: ref, GradingSystem: 'HundredMark', Granularity: 'Phoneme',
+    Dimension: 'Comprehensive', EnableMiscue: true, PhonemeAlphabet: 'IPA', EnableProsodyAssessment: true });
+  return btoa(unescape(encodeURIComponent(json)));
+}
+// Respuesta de Azure (REST) → mismo formato que usaba la grabación en vivo.
+function normalizeAzureRest(j, seconds){
+  if (!j || j.RecognitionStatus !== 'Success') return { nomatch: true, why: (j && j.RecognitionStatus) || 'sin-respuesta' };
+  const nb = (j.NBest || [])[0] || {};
+  const pa = nb.PronunciationAssessment || nb;
+  const text = j.DisplayText || nb.Display || '';
+  if (!/[a-z]/i.test(text)) return { nomatch: true, why: 'punto' };
+  const words = (nb.Words || []).map(w => ({
+    Word: w.Word,
+    PronunciationAssessment: w.PronunciationAssessment || { AccuracyScore: w.AccuracyScore, ErrorType: w.ErrorType },
+    Phonemes: (w.Phonemes || []).map(ph => ({ Phoneme: ph.Phoneme,
+      PronunciationAssessment: ph.PronunciationAssessment || { AccuracyScore: ph.AccuracyScore } }))
+  }));
+  const r = x => Number.isFinite(x) ? Math.round(x) : null;
+  return {
+    seconds: (j.Duration || 0) / 1e7 || seconds, text,
+    pron: r(pa.PronScore), accuracy: r(pa.AccuracyScore), fluency: r(pa.FluencyScore),
+    completeness: r(pa.CompletenessScore), prosody: r(pa.ProsodyScore), words
+  };
+}
+// Manda la grabación a calificar. Primero por el worker (/evaluar, guarda la
+// llave); si el worker todavía es el viejo, directo a Azure con el permiso
+// temporal. Sin texto de referencia (preguntas abiertas) el worker primero
+// transcribe y luego califica contra lo que dijo.
+async function evaluateClip(clip, ref){
+  const base = AZURE_SPEECH.tokenUrl.replace(/\/$/, '');
+  let j = null, status = 0;
+  try {
+    const r = await fetch(`${base}/evaluar${ref ? '?ref=' + encodeURIComponent(ref) : ''}`,
+      { method: 'POST', body: clip.blob, headers: { 'Content-Type': 'audio/wav' } });
+    status = r.status;
+    const data = await r.json().catch(() => null);
+    if (data && data.RecognitionStatus) j = data;
+  } catch (e) { /* worker viejo (sin POST) o sin señal */ }
+  if (!j) {
+    const auth = await getAzureToken();
+    const send = async refText => {
+      const headers = { 'Authorization': 'Bearer ' + auth.token, 'Accept': 'application/json',
+        'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000' };
+      if (refText) headers['Pronunciation-Assessment'] = pronHeader(refText);
+      const r = await fetch(`https://${auth.region}.stt.speech.microsoft.com${AZURE_REST_PATH}`, { method: 'POST', headers, body: clip.blob });
+      status = r.status;
+      if (r.status === 429) { const e = new Error('quota'); e.quota = true; throw e; }
+      if (!r.ok) throw new Error('Azure respondió ' + r.status);
+      return r.json();
+    };
+    j = await send(ref);
+    if (!ref && j && j.RecognitionStatus === 'Success' && /[a-z]/i.test(j.DisplayText || '')) j = await send(j.DisplayText);
+  }
+  if (status === 429) { const e = new Error('quota'); e.quota = true; throw e; }
+  return normalizeAzureRest(j, clip.seconds);
+}
+
 // Retroalimentación pensada para hispanohablantes: tono de ánimo, máximo
 // dos palabras a mejorar, consejos en español (sin símbolos raros) y más
 // tolerancia con los sonidos que no existen en español.
@@ -2951,11 +3054,13 @@ const SOUND_TIPS = {
 // azureUsage en Firestore). Si falla, no afecta al alumno.
 // Para el panel: intentos donde Azure no oyó voz, separando si el micrófono
 // no mandó nada (mudo) o sí llegó sonido. Incluye el tipo de teléfono.
-function noVoiceKind(){
+function noVoiceKind(detail){
   const ua = navigator.userAgent || '';
   const dev = /iPhone|iPad|iPod/.test(ua) ? (/CriOS/.test(ua) ? 'iphone-chrome' : /FxiOS/.test(ua) ? 'iphone-firefox' : 'iphone-safari')
     : /Android/.test(ua) ? 'android' : 'otro';
-  return `${lastMicPeak >= 0 && lastMicPeak < MIC_SILENT ? 'nomatch-mudo' : 'nomatch-voz'}:${dev}`;
+  const mudo = lastMicPeak >= 0 && lastMicPeak < MIC_SILENT;
+  // Motivo y nivel del micrófono solo en "voz" (el panel agrupa "mudo" por teléfono).
+  return mudo ? `nomatch-mudo:${dev}` : `nomatch-voz:${dev}${detail ? ':' + detail : ''}:p${Math.round(lastMicPeak * 100)}`;
 }
 // Mensaje cuando Azure no escuchó nada.
 function noVoiceMessage(again){
@@ -3699,49 +3804,156 @@ function renderQuiz(){
           }
         };
 
-        // Con Azure: graba, transcribe y califica la pronunciación. Si Azure
-        // falla (sin señal, horas gratis agotadas), usa el reconocimiento normal.
-        const azureClick = async () => {
-          if (recBtn.classList.contains('recording')) return;
-          practicedAnswers[i] = true;
+        // Con Azure: Grabar → Escúchate → Enviar. Se graba la frase completa
+        // en el teléfono, el alumno la escucha y la manda ya terminada.
+        const openQ = q.mode === 'open';
+        const refText = openQ ? '' : (q.targetText || '');
+        const meter = document.createElement('div');
+        meter.className = 'mic-meter';
+        meter.style.display = 'none';
+        meter.innerHTML = '<div class="mic-meter-fill"></div>';
+        const review = document.createElement('div');
+        review.className = 'clip-review';
+        review.style.display = 'none';
+        const reviewAudio = document.createElement('audio');
+        reviewAudio.controls = true;
+        reviewAudio.preload = 'auto';
+        const reviewHint = document.createElement('div');
+        reviewHint.className = 'audio-hint';
+        reviewHint.textContent = '🎧 Escúchate: ¿se oye clara tu voz? Si sí, envíala para calificar.';
+        const sendBtn = document.createElement('button');
+        sendBtn.type = 'button';
+        sendBtn.className = 'primary clip-send';
+        const redoBtn = document.createElement('button');
+        redoBtn.type = 'button';
+        redoBtn.className = 'ghost clip-redo';
+        redoBtn.textContent = '🔄 Grabar otra vez';
+        const reviewBtns = document.createElement('div');
+        reviewBtns.className = 'actions';
+        reviewBtns.append(sendBtn, redoBtn);
+        review.append(reviewAudio, reviewHint, reviewBtns);
+
+        let clip = null, recording = null, clipUrl = null, meterTimer = null, stopTimer = null;
+        const MAX_MS = openQ ? 20000 : 8000;
+        const sendLabel = () => {
+          const n = pronAttemptsUsed(pronKey) + 1;
+          sendBtn.textContent = `✅ Enviar para calificar (intento ${Math.min(n, AZURE_MAX_ATTEMPTS)} de ${AZURE_MAX_ATTEMPTS})`;
+        };
+        const clearReview = () => {
+          review.style.display = 'none';
+          try { reviewAudio.pause(); reviewAudio.removeAttribute('src'); reviewAudio.load(); } catch (e) {}
+          if (clipUrl) { URL.revokeObjectURL(clipUrl); clipUrl = null; }
+          clip = null;
+        };
+        const stopRecording = () => {
+          if (!recording) return;
+          clearInterval(meterTimer); clearTimeout(stopTimer);
+          const rec = recording; recording = null;
+          clip = rec.stop();
+          meter.style.display = 'none';
+          recBtn.classList.remove('recording');
+          recBtn.innerHTML = '🎤 Record';
+          if (lastMicPeak >= 0 && lastMicPeak < MIC_SILENT) {
+            clip = null;
+            logAzureUsage(noVoiceKind('grabar:' + (openQ ? 'abierta' : 'frase')), 0);
+            status.textContent = noVoiceMessage('Toca Record otra vez');
+            return;
+          }
+          if (clip.seconds < 0.4) { clip = null; status.textContent = 'La grabación quedó muy corta. Toca 🎤 Record, habla y luego toca ⏹ Stop.'; return; }
+          clipUrl = URL.createObjectURL(clip.blob);
+          reviewAudio.src = clipUrl;
+          reviewAudio.load();
+          sendLabel();
+          review.style.display = '';
+          status.textContent = '';
+        };
+        const startRecording = async () => {
+          clearReview();
           if (window.speechSynthesis) window.speechSynthesis.cancel();
           stopTts();
-          recBtn.classList.add('recording');
-          status.textContent = 'Preparando micrófono... espera';
+          practicedAnswers[i] = true;
+          let rec;
           try {
-            const res = await azurePronunciation(q.mode === 'open' ? '' : (q.targetText || ''),
-              () => { status.textContent = '🎙️ Listening... speak now (di la palabra una sola vez)'; },
-              () => { status.textContent = '⏳ Evaluando tu pronunciación... (no repitas)'; });
+            rec = startClip();          // dentro del toque (iPhone lo exige)
+            recBtn.classList.add('recording');
+            recBtn.innerHTML = '⏹ Stop';
+            status.textContent = 'Preparando micrófono...';
+            await rec.ready;
+          } catch (err) {
+            try { rec && rec.stop(); } catch (e) {}
             recBtn.classList.remove('recording');
-            if (!res || !res.text) {
-              status.textContent = noVoiceMessage('Toca Record otra vez');
+            recBtn.innerHTML = '🎤 Record';
+            status.textContent = /NotAllowed|denied|permission/i.test(String(err && (err.name + err.message)))
+              ? '⚠ El micrófono está bloqueado para esta página. Toca el candado junto a la dirección → Permisos → Micrófono → Permitir.'
+              : '⚠ No se pudo usar el micrófono. Cierra otras apps que lo usen y vuelve a intentar.';
+            return;
+          }
+          recording = rec;
+          status.textContent = openQ
+            ? '🔴 Grabando... di tu oración completa y toca ⏹ Stop al terminar.'
+            : '🔴 Grabando... di la palabra o frase y toca ⏹ Stop.';
+          meter.style.display = '';
+          const fill = meter.firstChild;
+          let heardVoice = false, quietSince = 0;
+          meterTimer = setInterval(() => {
+            fill.style.width = Math.min(100, Math.round(micLevelNow * 250)) + '%';
+            // Se detiene solo cuando ya habló y luego hay un rato de silencio.
+            if (micLevelNow > 0.05) { heardVoice = true; quietSince = 0; }
+            else if (heardVoice) {
+              quietSince = quietSince || Date.now();
+              if (Date.now() - quietSince > (openQ ? 2500 : 1500)) stopRecording();
+            }
+          }, 100);
+          stopTimer = setTimeout(stopRecording, MAX_MS);
+        };
+        sendBtn.onclick = async () => {
+          if (!clip || sendBtn.disabled) return;
+          if (pronAttemptsUsed(pronKey) >= AZURE_MAX_ATTEMPTS) {
+            status.textContent = 'Ya usaste tus 3 evaluaciones de pronunciación en esta pregunta. Se queda tu último intento.';
+            return;
+          }
+          sendBtn.disabled = redoBtn.disabled = true;
+          status.textContent = '⏳ Calificando tu pronunciación...';
+          try {
+            const res = await evaluateClip(clip, refText);
+            if (res.nomatch) {
+              logAzureUsage(noVoiceKind('envio-' + res.why + ':' + (openQ ? 'abierta' : 'frase')), clip.seconds);
+              status.textContent = 'Azure no reconoció palabras en inglés en tu grabación (no cuenta como intento). Escúchala: si tu voz casi no se oye o se corta, toca 🔄 Grabar otra vez.';
               return;
             }
             logAzureUsage('ok', res.seconds);
             userAnswers[i] = res.text;
             transcriptBox.textContent = `"${res.text}"`;
-            pronScores[pronKey] = { pron: res.pron, accuracy: res.accuracy, fluency: res.fluency, completeness: res.completeness };
-            pronResults[pronKey] = slimPron(res);
-            renderPronunciation(pronBox, res, addPronAttempt(pronKey));
-            scheduleAutoSave();
-            awardPron(pronKey, res.pron);
-            status.textContent = 'Recording finished. Press "Check my answers" when ready, or record again.';
-          } catch (err) {
-            recBtn.classList.remove('recording');
-            console.warn('Azure no disponible:', err);
-            if (/permission|NotAllowed|denied/i.test(String(err && err.message))) {
-              status.textContent = '⚠ El micrófono está bloqueado para esta página. Toca el candado junto a la dirección → Permisos → Micrófono → Permitir.';
-              return;
+            const attempt = addPronAttempt(pronKey);
+            if (res.pron != null) {
+              pronScores[pronKey] = { pron: res.pron, accuracy: res.accuracy, fluency: res.fluency, completeness: res.completeness };
+              pronResults[pronKey] = slimPron(res);
+              renderPronunciation(pronBox, res, attempt);
+              awardPron(pronKey, res.pron);
             }
-            if (SR) webSpeechClick();
-            else status.textContent = '⚠ Error de conexión — intenta de nuevo en un momento.';
+            scheduleAutoSave();
+            clearReview();
+            status.textContent = 'Listo. Presiona "Check my answers" cuando termines, o graba otra vez.';
+          } catch (err) {
+            console.warn('Azure no disponible:', err);
+            if (err && err.quota) { logAzureUsage('quota', 0); pauseAzureForQuota(); }
+            status.textContent = err && err.quota
+              ? '⚠ El servicio de calificación está saturado. Espera un momento y toca Enviar otra vez.'
+              : '⚠ No se pudo enviar (¿señal?). Revisa tu internet y toca Enviar otra vez.';
+          } finally {
+            sendBtn.disabled = redoBtn.disabled = false;
+            if (clip) sendLabel();
           }
         };
+        redoBtn.onclick = () => { clearReview(); startRecording(); };
         recBtn.onclick = () => {
+          if (recording) return stopRecording();
           if (!azureEnabled() || !(useAzure || webSpeechFailed)) return webSpeechClick();
-          if (pronAttemptsUsed(pronKey) < AZURE_MAX_ATTEMPTS) return azureClick();
-          // Con Azure, cada pregunta tiene 3 intentos y ya.
-          status.textContent = 'Ya usaste tus 3 intentos en esta pregunta. Se queda tu último intento.';
+          if (pronAttemptsUsed(pronKey) < AZURE_MAX_ATTEMPTS) return startRecording();
+          // Ya usó sus 3 evaluaciones: puede seguir grabando con el
+          // reconocimiento del teléfono (sin calificar pronunciación).
+          if (SR) return webSpeechClick();
+          status.textContent = 'Ya usaste tus 3 evaluaciones de pronunciación en esta pregunta. Se queda tu último intento.';
         };
 
         // Al volver a abrir la unidad: que se vea que ya la grabó.
@@ -3750,7 +3962,9 @@ function renderQuiz(){
           if (pronResults[pronKey]) renderPronunciation(pronBox, pronResults[pronKey], pronAttemptsUsed(pronKey));
         }
         card.appendChild(recBtn);
+        card.appendChild(meter);
         card.appendChild(status);
+        card.appendChild(review);
         card.appendChild(transcriptBox);
         card.appendChild(pronBox);
       }
