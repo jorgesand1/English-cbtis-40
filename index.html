@@ -2443,10 +2443,6 @@ let practicedAnswers = {};
 // dar XP únicamente si la contestan bien en el 1.º o 2.º intento.
 let lockedQuestions = {};
 let wrongChecks = {};
-// Preguntas de grabar en las que el alumno sí habló (el micrófono captó voz)
-// pero Azure no pudo evaluarlo 2 veces: cuentan como contestadas para que
-// nunca se quede atorado (pedido de Jorge, 15 dic 2026).
-let voiceReceived = {};
 const REVEAL_AFTER_WRONG = 2;
 
 /* Diagnóstico de audio: muestra en pantalla (sin necesitar consola de
@@ -3740,11 +3736,8 @@ function renderQuiz(){
               // pronunciación, pero el alumno puede contestar y avanzar).
               azureMisses[pronKey] = (azureMisses[pronKey] || 0) + 1;
               const mudo = lastMicPeak >= 0 && lastMicPeak < MIC_SILENT;
-              if (!mudo && azureMisses[pronKey] >= 2) {
-                voiceReceived[i] = true;
-                scheduleAutoSave();
-                status.textContent = '✓ Grabación recibida. No pudimos evaluar tu pronunciación, pero ya cuenta: puedes seguir con la siguiente.' +
-                  (SR ? ' Si quieres intentar otra vez, toca 🎤 Record (usará el reconocimiento de tu teléfono).' : '');
+              if (!mudo && SR && azureMisses[pronKey] >= 2) {
+                status.textContent = 'No se pudo escuchar bien. Toca 🎤 Record otra vez: ahora usaremos el reconocimiento de voz de tu teléfono.';
               } else {
                 status.textContent = noVoiceMessage('Toca Record otra vez');
               }
@@ -3837,7 +3830,6 @@ function resetQuiz(){
   }
   userAnswers = {};
   practicedAnswers = {};
-  voiceReceived = {};
   renderQuiz();
   lastProgressSig = progressSig();
   renderUnitPicker();
@@ -3902,7 +3894,7 @@ let unsavedChanges = false;
 // guardar (así no se pisa con datos viejos lo que llegó de otro teléfono).
 let lastProgressSig = '';
 function progressSig(){
-  return JSON.stringify([userAnswers, practicedAnswers, lockedQuestions, wrongChecks, voiceReceived, currentUnit ? unitPronData(currentUnit.id) : {}]);
+  return JSON.stringify([userAnswers, practicedAnswers, lockedQuestions, wrongChecks, currentUnit ? unitPronData(currentUnit.id) : {}]);
 }
 // Al entrar: baja el avance guardado desde otros teléfonos (y sube el de
 // este teléfono si es más nuevo que el de la nube).
@@ -3947,7 +3939,7 @@ function saveProgress(showMsg, cloudNow){
   unsavedChanges = false;
   if (!showMsg && sig === lastProgressSig) return true;
   lastProgressSig = sig;
-  const data = { userAnswers, practicedAnswers, lockedQuestions, wrongChecks, voiceReceived, pron: unitPronData(currentUnit.id), savedAt: Date.now() };
+  const data = { userAnswers, practicedAnswers, lockedQuestions, wrongChecks, pron: unitPronData(currentUnit.id), savedAt: Date.now() };
   queueCloudSave(currentUnit.id, data, showMsg || cloudNow);
   try {
     localStorage.setItem(progressKey(currentUnit.id), JSON.stringify(data));
@@ -3985,7 +3977,6 @@ function openUnit(u){
   if (saved && saved.pron) restoreUnitPron(u.id, saved.pron);
   userAnswers = (saved && saved.userAnswers) || {};
   practicedAnswers = (saved && saved.practicedAnswers) || {};
-  voiceReceived = (saved && saved.voiceReceived) || {};
   renderQuiz();
   if (saved) {
     wrongChecks = saved.wrongChecks || {};
@@ -4269,15 +4260,6 @@ function checkAnswers(){
       fb.className = 'feedback ' + (allCorrect ? 'ok' : 'no');
       if (allCorrect) correctCount++;
       pushResult(q, allCorrect);
-
-    } else if (q.type === 'speaking' && voiceReceived[i] && (!userAnswers[i] ||
-        (q.mode !== 'open' && scoreSpeaking(userAnswers[i], q.targetText).pct < 70))) {
-      // Ya habló pero no se pudo evaluar bien: cuenta (en las abiertas sí se
-      // revisa la oración si el reconocimiento del teléfono la escribió).
-      fb.textContent = '✓ Grabación recibida (no se pudo evaluar la pronunciación).';
-      fb.className = 'feedback ok';
-      correctCount++;
-      pushResult(q, true);
 
     } else if (q.type === 'speaking' && q.mode === 'open') {
       const said = userAnswers[i] || '';
