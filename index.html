@@ -308,7 +308,7 @@
 
   <!-- Concurso de canción: audios de los grupos de 5.º semestre (archivos en audio/). Se configura en SONG_CONTEST. -->
   <details class="card group-audios" id="songContest" style="display:none;">
-    <summary>🎤 Concurso de canción — 5.º semestre</summary>
+    <summary id="songTitle">🎤 Concurso de canción — 5.º semestre</summary>
     <div id="songWinner"></div>
     <p class="audio-hint" style="margin:10px 0 14px;">Escucha a tu grupo y a los demás grupos. Reacciona a los que más te gusten.</p>
     <div id="songList"></div>
@@ -412,11 +412,17 @@
 
   // ---------- Concurso de canción ----------
   // Para anunciar al ganador: escribe su grupo en "winner" y, si quieres, los puntajes (1 a 5).
+  // Un concurso por mes. Cada uno guarda sus audios en su carpeta
+  // (audio/<folder>/<grupo>.mp3) y sus reacciones aparte (por id).
+  // Octubre 2026: ganó 5AVC (audios en audio/oct-2026/).
   const SONG_CONTEST = {
-    id: 'cancion-oct-2026',
+    id: 'cancion-dic-2026',
+    title: 'Concurso de canción — diciembre',
+    folder: 'dic-2026',
     teacherId: 'jorge',      // solo aparece para los alumnos de este profesor
-    groups: ['5AVC', '5AVE', '5AVG', '5AVM', '5AVP'],
-    winner: '5AVC',          // grupo ganador (null = sin anunciar)
+    groups: ['5AVC', '5AVG', '5AVM', '5AVP'],   // agrega '5AVE' cuando esté audio/dic-2026/5AVE.mp3
+    winner: '5AVP',           // grupo ganador (null = sin anunciar)
+    prize: '',              // ej. 'Se ganaron el convivio.'
     scores: null             // ej. { '5AVG': { pronunciation: 5, lyrics: 5, participation: 4 }, ... }
   };
   const SONG_EMOJIS = ['👏', '🔥', '❤️', '😂'];
@@ -428,10 +434,11 @@
   function renderSongContest(){
     const list = document.getElementById('songList');
     if (!list) return;
+    if (SONG_CONTEST.title) document.getElementById('songTitle').textContent = '🎤 ' + SONG_CONTEST.title;
     list.innerHTML = SONG_CONTEST.groups.map(g => `
       <div class="group-audio-item${SONG_CONTEST.winner === g ? ' winner' : ''}">
         <div class="group-audio-name">${SONG_CONTEST.winner === g ? '👑 ' : ''}${g}${SONG_CONTEST.winner === g ? ' <span class="winner-badge">WINNER</span>' : ''}</div>
-        <audio controls preload="none" src="audio/${g}.mp3"></audio>
+        <audio controls preload="none" src="audio/${SONG_CONTEST.folder}/${g}.mp3"></audio>
         ${songReactionsOk ? `<div class="song-reacts">${SONG_EMOJIS.map(e =>
           `<button type="button" class="${songMine(g, e) ? 'mine' : ''}" data-g="${g}" data-e="${e}">${e} ${(songCounts[g] && songCounts[g][e]) || ''}</button>`
         ).join('')}</div>` : ''}
@@ -451,7 +458,7 @@
         rows.map(r => `<tr><td>${r.g}${r.g === SONG_CONTEST.winner ? ' 👑' : ''}</td><td>${r.s.pronunciation ?? '—'}</td><td>${r.s.lyrics ?? '—'}</td><td>${r.s.participation ?? '—'}</td><td><b>${r.total}</b></td></tr>`).join('')
       }</tbody></table>`;
     }
-    w.innerHTML = `<div class="song-winner"><b>👑 WINNER: ${SONG_CONTEST.winner}</b><br> Felicidades, se ganaron el convivio.${table}</div>`;
+    w.innerHTML = `<div class="song-winner"><b>👑 WINNER: ${SONG_CONTEST.winner}</b><br> ¡Felicidades! ${SONG_CONTEST.prize || ''}${table}</div>`;
   }
   async function loadSongReactions(){
     if (songLoaded) return; songLoaded = true;
@@ -2096,8 +2103,337 @@ const UNITS = [
       }
     ]
   }
+  ,
+  {
+    id: "unit8-ingles5",
+    semester: 5,
+    title: "Unit 8 — Gerunds & Infinitives (pp. 70–76)",
+    questions: [
+      {
+        type: "note",
+        text: "<b>Palabras clave de esta unidad</b> (lectura B, pp. 71–72):<br><b>challenging · worth the effort · opportunities · rewards · subtitles · little by little · pay off</b><br><br>🔄 <b>Gerund = verbo + -ing</b>: actividades y gustos → <i>I enjoy reading.</i><br>Van con -ing: <b>enjoy · avoid · stop · finish · can't stand</b><br><br>➡️ <b>Infinitive = to + verbo</b>: metas y planes → <i>I want to learn English.</i><br>Van con to: <b>want · need · decide · plan · promise · hope</b><br><br>⚠️ <b>Ojo:</b> la tabla D del libro (p. 73) dice <s>I enjoy to swim</s>. Está mal: <b>enjoy</b> solo va con -ing → <i>I enjoy swimming.</i>"
+      },
+      {
+        type: "note",
+        text: "<b>Part 1 · Vocabulary.</b> Las palabras que aclaramos antes de leer el texto de la p. 71. Une cada una con su significado."
+      },
+      {
+        type: "match",
+        text: "Match each word with its meaning:",
+        pairs: [
+          { term: "Challenging", options: ["Difficult, but it helps you grow", "Very easy and boring", "Something you watch on TV"], answer: "Difficult, but it helps you grow" },
+          { term: "Worth the effort", options: ["It's a waste of time", "The hard work is a good idea because the result is good", "Something you buy"], answer: "The hard work is a good idea because the result is good" },
+          { term: "Opportunities", options: ["Chances to do something good", "Problems and mistakes", "Words on a screen"], answer: "Chances to do something good" },
+          { term: "Rewards", options: ["Good things you get for your effort", "Rules of a school", "Difficult tests"], answer: "Good things you get for your effort" },
+          { term: "Subtitles", options: ["The words at the bottom of a movie or series", "The title of a book", "A type of song"], answer: "The words at the bottom of a movie or series" },
+          { term: "Little by little", options: ["Very fast, all at once", "Slowly, one small step at a time", "Never"], answer: "Slowly, one small step at a time" },
+          { term: "Pay off", options: ["To have a good result after an effort", "To lose money", "To stop studying"], answer: "To have a good result after an effort" }
+        ]
+      },
+      {
+        type: "note",
+        text: "<b>Part 1b · Pronunciation.</b> Escucha y grábate. Fíjate en la sílaba fuerte: <b>CHAL</b>lenging · oppor<b>TU</b>nities · re<b>WARDS</b> · <b>SUB</b>titles · <b>LIT</b>tle by <b>LIT</b>tle."
+      },
+      { type: "speaking", text: "Listen and repeat:", showWord: true, emoji: "🧗", audioText: "challenging", targetText: "challenging", image: "img/u8-challenging.jpg", imageAlt: "A man climbing a rock wall" },
+      { type: "speaking", text: "Listen and repeat:", showWord: true, emoji: "🚪", audioText: "opportunities", targetText: "opportunities", image: "img/u8-opportunities.jpg", imageAlt: "An open door with light coming in" },
+      { type: "speaking", text: "Listen and repeat:", showWord: true, emoji: "🏆", audioText: "rewards", targetText: "rewards", image: "img/u8-rewards.jpg", imageAlt: "A gold trophy" },
+      { type: "speaking", text: "Listen and repeat:", showWord: true, emoji: "💬", audioText: "subtitles", targetText: "subtitles", image: "img/u8-subtitles.jpg", imageAlt: "A person watching a movie on a laptop" },
+      { type: "speaking", text: "Listen and repeat:", showWord: true, emoji: "🪜", audioText: "little by little", targetText: "little by little", image: "img/u8-little-by-little.jpg", imageAlt: "Two children standing in front of stairs" },
+      {
+        type: "note",
+        text: "<b>Part 2 · -ing or to?</b> ¿Este verbo va con <b>-ing</b> (actividad, gusto) o con <b>to</b> (meta, plan)?"
+      },
+      {
+        type: "match",
+        text: "Choose the form that goes after each verb:",
+        pairs: [
+          { term: "enjoy", options: ["+ -ing (enjoy reading)", "+ to (enjoy to read)"], answer: "+ -ing (enjoy reading)" },
+          { term: "want", options: ["+ -ing (want going)", "+ to (want to go)"], answer: "+ to (want to go)" },
+          { term: "avoid", options: ["+ -ing (avoid eating)", "+ to (avoid to eat)"], answer: "+ -ing (avoid eating)" },
+          { term: "decide", options: ["+ -ing (decide studying)", "+ to (decide to study)"], answer: "+ to (decide to study)" },
+          { term: "can't stand", options: ["+ -ing (can't stand waiting)", "+ to (can't stand to wait)"], answer: "+ -ing (can't stand waiting)" },
+          { term: "need", options: ["+ -ing (need sleeping)", "+ to (need to sleep)"], answer: "+ to (need to sleep)" },
+          { term: "stop", options: ["+ -ing (stop talking)", "+ to (stop to talk)"], answer: "+ -ing (stop talking)" },
+          { term: "plan", options: ["+ -ing (plan traveling)", "+ to (plan to travel)"], answer: "+ to (plan to travel)" },
+          { term: "promise", options: ["+ -ing (promise helping)", "+ to (promise to help)"], answer: "+ to (promise to help)" },
+          { term: "hope", options: ["+ -ing (hope visiting)", "+ to (hope to visit)"], answer: "+ to (hope to visit)" }
+        ]
+      },
+      {
+        type: "note",
+        image: "img/u8-subtitles.jpg", imageAlt: "A person watching a movie on a laptop",
+        text: "<b>Part 3 · Reading: Opening Doors.</b> Kevin cuenta por qué decidió aprender otro idioma (como el texto de la p. 71). Lee y contesta.<br><br><i>Learning a new language is challenging, but it's worth the effort. People decide to learn languages for many reasons. Some want to work in other countries, and others hope to make friends around the world.<br>My name is Kevin, and I'm from Hermosillo. Last year, I decided to learn Korean. I love listening to K-pop, and I wanted to understand the songs. I also enjoy watching Korean series with subtitles.<br>At first, it was very hard. The letters were new for me, and I couldn't say anything. But I didn't stop practicing. I planned to study fifteen minutes every day, and little by little, I started to understand more. Now I can say simple sentences, and I need to learn more words.<br>My effort is starting to pay off. Last month, I talked to a Korean student online, and she understood me! Learning a language brings many rewards and opportunities. If you want to learn a new language, don't avoid making mistakes. Just keep practicing!</i>"
+      },
+      { type: "mc", text: "1. Why did Kevin decide to learn Korean?", options: ["He loves listening to K-pop", "He wants to work in Korea", "His teacher is from Korea"], answer: "He loves listening to K-pop" },
+      { type: "truefalse", text: "2. Kevin enjoys watching Korean series with subtitles.", answer: "True" },
+      { type: "truefalse", text: "3. At first, learning Korean was easy for Kevin.", answer: "False" },
+      { type: "mc", text: "4. How long did Kevin plan to study every day?", options: ["Five minutes", "Fifteen minutes", "One hour"], answer: "Fifteen minutes" },
+      { type: "mc", text: "5. \"I love listening to K-pop.\" Which word is the gerund?", options: ["love", "listening", "K-pop"], answer: "listening" },
+      { type: "mc", text: "6. \"I decided to learn Korean.\" Which words are the infinitive?", options: ["I decided", "to learn", "Korean"], answer: "to learn" },
+      {
+        type: "note",
+        text: "<b>Part 4 · Listening: Ximena's story.</b> Ximena cuenta cómo aprendió a hacer pan (como el listening G, p. 74). Escucha (puedes oírlo varias veces) y elige la forma que oyes: <b>-ing</b> o <b>to</b>."
+      },
+      {
+        type: "dialogue",
+        text: "Listen and complete with the gerund or the infinitive you hear:",
+        choices: ["to learn", "learning", "to bake", "baking", "to sell", "selling", "to open", "opening"],
+        lines: [
+          { who: "Ximena", text: "Last year, I decided {to learn} how to make bread." },
+          { who: "Ximena", text: "I love {baking} with my grandma on Sundays, so I thought it was a good idea." },
+          { who: "Ximena", text: "At first, my bread was terrible, but I enjoyed {learning} new recipes." },
+          { who: "Ximena", text: "Now I enjoy {selling} my bread to my neighbors." },
+          { who: "Ximena", text: "I'm planning {to open} a small bakery next year, and I hope {to sell} conchas at CBTIS too!" }
+        ]
+      },
+      {
+        type: "note",
+        text: "<b>Part 5 · Choose the correct form.</b> ¿-ing o to? Acuérdate de la lista de la Part 2."
+      },
+      { type: "mc", text: "I enjoy ______ (play) soccer on weekends.", options: ["playing", "to play"], answer: "playing" },
+      { type: "mc", text: "She decided ______ (study) nursing after CBTIS.", options: ["studying", "to study"], answer: "to study" },
+      { type: "mc", text: "We promised ______ (clean) the classroom.", options: ["cleaning", "to clean"], answer: "to clean" },
+      { type: "mc", text: "I can't stand ______ (wake up) early on Saturdays.", options: ["waking up", "to wake up"], answer: "waking up" },
+      { type: "mc", text: "He wants ______ (buy) new tenis.", options: ["buying", "to buy"], answer: "to buy" },
+      { type: "mc", text: "You should avoid ______ (drink) soda every day.", options: ["drinking", "to drink"], answer: "drinking" },
+      { type: "mc", text: "They are planning ______ (travel) to Mazatlán.", options: ["traveling", "to travel"], answer: "to travel" },
+      {
+        type: "note",
+        text: "<b>Part 6 · Funny jobs.</b> Los trabajos chistosos del ej. E (p. 73). ¿Qué dice el candidato?"
+      },
+      { type: "mc", text: "Professional Pizza Taster: \"I really enjoy ______ pizza!\"", options: ["eating", "to eat"], answer: "eating" },
+      { type: "mc", text: "Chief Nap Officer: \"I want ______ all day!\"", options: ["sleeping", "to sleep"], answer: "to sleep" },
+      { type: "mc", text: "Full-Time Meme Creator: \"I hope ______ famous on the internet.\"", options: ["being", "to be"], answer: "to be" },
+      { type: "mc", text: "Unicorn Wrangler: \"I can't stand ______ unicorns run away.\"", options: ["watching", "to watch"], answer: "watching" },
+      {
+        type: "note",
+        text: "<b>Part 7 · Complete.</b> Escribe el verbo entre paréntesis con <b>-ing</b> o con <b>to</b>."
+      },
+      { type: "fill", text: "I enjoy ______ (listen) to music when I study.", answer: "listening" },
+      { type: "fill", text: "My mom needs ______ (go) to the doctor.", answer: "to go" },
+      { type: "fill", text: "We decided ______ (watch) a movie in English.", answer: "to watch" },
+      { type: "fill", text: "Stop ______ (talk) and listen, please!", answer: "talking" },
+      { type: "fill", text: "I hope ______ (finish) CBTIS with good grades.", answer: "to finish" },
+      {
+        type: "note",
+        text: "<b>Part 8 · Unscramble.</b> Put the words in order."
+      },
+      { type: "unscramble", text: "Put the words in order:", words: ["series", "I", "watching", "subtitles", "enjoy", "with"], answer: "I enjoy watching series with subtitles" },
+      { type: "unscramble", text: "Put the words in order:", words: ["learn", "decided", "English", "I", "to"], answer: "I decided to learn English" },
+      { type: "unscramble", text: "Put the words in order:", words: ["pay", "effort", "will", "My", "off"], answer: "My effort will pay off" },
+      { type: "unscramble", text: "Put the words in order:", words: ["travel", "want", "other", "I", "countries", "to", "to"], answer: "I want to travel to other countries" },
+      {
+        type: "note",
+        text: "<b>Part 9 · Shadowing.</b> Habla EN VOZ ALTA al mismo tiempo que escuchas."
+      },
+      { type: "shadowing", sentence: "Learning a new language is challenging, but it's worth the effort." },
+      { type: "shadowing", sentence: "I enjoy watching series with subtitles." },
+      { type: "shadowing", sentence: "I decided to practice every day." },
+      { type: "shadowing", sentence: "Little by little, my effort will pay off." },
+      {
+        type: "note",
+        text: "<b>Part 10 · Speaking.</b> Contesta en voz alta con oraciones completas (como el ej. A, p. 71)."
+      },
+      {
+        type: "speaking",
+        mode: "open",
+        text: "What do you enjoy doing in your free time? (use enjoy / love + -ing)",
+        keywords: ["enjoy", "love", "like"],
+        minWords: 5,
+        hint: "use enjoy + -ing, like 'I enjoy playing soccer with my friends'",
+        sampleAnswer: "I enjoy playing soccer with my friends."
+      },
+      {
+        type: "speaking",
+        mode: "open",
+        text: "What is something you want to learn or try? (use want to / hope to / plan to)",
+        keywords: ["want", "hope", "plan", "decided", "need"],
+        minWords: 5,
+        hint: "use want to + verb, like 'I want to learn to play the guitar'",
+        sampleAnswer: "I want to learn to play the guitar."
+      }
+    ]
+  }
+  ,
+  {
+    id: "unit9-ingles5",
+    semester: 5,
+    title: "Unit 9 — Second Conditional: Dreams & Wishes (pp. 80–85)",
+    questions: [
+      {
+        type: "note",
+        text: "<b>Palabras clave de esta unidad</b> (pp. 80–82):<br><b>lottery · millionaire · superpower · astronaut · imagine · time machine · wish</b><br><br>☁️ <b>Second conditional</b> = situaciones imaginarias, que no son reales o casi no van a pasar.<br><b>If + pasado, … would + verbo</b><br><i>If I won the lottery, I would buy a ranch.</i><br><i>If I had a superpower, I would fly.</i><br><br>⚠️ Con <b>to be</b> se usa <b>were</b> para todos: <i>If I <b>were</b> you… · If she <b>were</b> taller…</i><br><br>🔁 Repaso: <b>zero</b> (siempre pasa) → <i>If you heat ice, it melts.</i> · <b>first</b> (posible, real) → <i>If it rains, I will stay home.</i> · <b>second</b> (imaginario) → <i>If I were a bird, I would fly.</i>"
+      },
+      {
+        type: "note",
+        text: "<b>Part 1 · Vocabulary.</b> Une cada palabra con su significado."
+      },
+      {
+        type: "match",
+        text: "Match each word with its meaning:",
+        pairs: [
+          { term: "Lottery", options: ["A game where you can win a lot of money by luck", "A place to buy food", "A type of school exam"], answer: "A game where you can win a lot of money by luck" },
+          { term: "Millionaire", options: ["A person with a lot of money", "A person who works in space", "A person who sells tickets"], answer: "A person with a lot of money" },
+          { term: "Superpower", options: ["A special, impossible ability, like flying", "A strong electric light", "A big company"], answer: "A special, impossible ability, like flying" },
+          { term: "Astronaut", options: ["A person who travels to space", "A person who cooks", "A famous singer"], answer: "A person who travels to space" },
+          { term: "Imagine", options: ["To create a picture in your mind", "To take a photo", "To forget something"], answer: "To create a picture in your mind" },
+          { term: "Time machine", options: ["A machine to travel to the past or the future", "A big clock", "A phone app"], answer: "A machine to travel to the past or the future" },
+          { term: "Wish", options: ["Something you really want to happen", "Something you hate", "A homework task"], answer: "Something you really want to happen" }
+        ]
+      },
+      {
+        type: "note",
+        text: "<b>Part 1b · Pronunciation.</b> Escucha y grábate. Fíjate en la sílaba fuerte: <b>LOT</b>tery · millio<b>NAIRE</b> · <b>SU</b>perpower · <b>AS</b>tronaut · i<b>MA</b>gine."
+      },
+      { type: "speaking", text: "Listen and repeat:", showWord: true, emoji: "🎟️", audioText: "lottery", targetText: "lottery", image: "img/u9-lottery.jpg", imageAlt: "A bowl full of raffle tickets" },
+      { type: "speaking", text: "Listen and repeat:", showWord: true, emoji: "💰", audioText: "millionaire", targetText: "millionaire", image: "img/u9-millionaire.jpg", imageAlt: "A big modern house at night" },
+      { type: "speaking", text: "Listen and repeat:", showWord: true, emoji: "🦸", audioText: "superpower", targetText: "superpower", image: "img/u9-superpower.jpg", imageAlt: "A boy in a Superman shirt" },
+      { type: "speaking", text: "Listen and repeat:", showWord: true, emoji: "👩‍🚀", audioText: "astronaut", targetText: "astronaut", image: "img/u9-astronaut.jpg", imageAlt: "An astronaut floating in space" },
+      { type: "speaking", text: "Listen and repeat:", showWord: true, emoji: "💭", audioText: "imagine", targetText: "imagine", image: "img/u9-imagine.jpg", imageAlt: "A woman looking up and thinking" },
+      {
+        type: "note",
+        text: "<b>Part 2 · Past forms.</b> En el second conditional, después de <b>if</b> va el verbo en <b>pasado</b>. Une cada verbo con su pasado."
+      },
+      {
+        type: "match",
+        text: "Match the verb with its past form:",
+        pairs: [
+          { term: "win", options: ["won", "winned", "wins"], answer: "won" },
+          { term: "buy", options: ["buyed", "bought", "brought"], answer: "bought" },
+          { term: "go", options: ["goed", "gone", "went"], answer: "went" },
+          { term: "have", options: ["had", "haved", "has"], answer: "had" },
+          { term: "be", options: ["was / were", "been", "being"], answer: "was / were" },
+          { term: "can", options: ["canned", "could", "would"], answer: "could" },
+          { term: "eat", options: ["eated", "ate", "eaten"], answer: "ate" },
+          { term: "make", options: ["maked", "made", "make"], answer: "made" }
+        ]
+      },
+      {
+        type: "note",
+        image: "img/u9-imagine.jpg", imageAlt: "A woman looking up and thinking",
+        text: "<b>Part 3 · Real or dream?</b> ¿Qué condicional es? <b>Zero</b> = siempre pasa · <b>First</b> = posible, real · <b>Second</b> = imaginario."
+      },
+      { type: "mc", text: "If I were a bird, I would fly over the ocean.", options: ["Zero", "First", "Second"], answer: "Second" },
+      { type: "mc", text: "If you heat water to 100 °C, it boils.", options: ["Zero", "First", "Second"], answer: "Zero" },
+      { type: "mc", text: "If it rains tomorrow, I will stay home.", options: ["Zero", "First", "Second"], answer: "First" },
+      { type: "mc", text: "If I had wings, I would visit my grandma every day.", options: ["Zero", "First", "Second"], answer: "Second" },
+      { type: "mc", text: "If I study tonight, I will pass the exam.", options: ["Zero", "First", "Second"], answer: "First" },
+      { type: "mc", text: "If I won the lottery, I would buy a house for my mom.", options: ["Zero", "First", "Second"], answer: "Second" },
+      {
+        type: "note",
+        text: "<b>Part 4 · Match the dream.</b> Como el ej. C (p. 82): une cada situación imaginaria con su resultado."
+      },
+      {
+        type: "match",
+        text: "Complete each hypothetical situation:",
+        pairs: [
+          { term: "If I had a time machine,", options: ["I would visit the dinosaurs.", "I would sell bread in my town.", "I would sleep all day."], answer: "I would visit the dinosaurs." },
+          { term: "If I were an astronaut,", options: ["I would see the Earth from space.", "I would visit the dinosaurs.", "I would cook tacos every day."], answer: "I would see the Earth from space." },
+          { term: "If I could talk to animals,", options: ["I would ask my cat what she thinks.", "I would see the Earth from space.", "I would buy a car."], answer: "I would ask my cat what she thinks." },
+          { term: "If I were a millionaire,", options: ["I would build a big house for my family.", "I would ask my cat what she thinks.", "I would study more."], answer: "I would build a big house for my family." },
+          { term: "If I had a restaurant,", options: ["I would sell hot dogs from Sonora.", "I would build a rocket.", "I would visit the dinosaurs."], answer: "I would sell hot dogs from Sonora." }
+        ]
+      },
+      {
+        type: "note",
+        text: "<b>Part 5 · Listening: If I could…</b> Andrés entrevista a Daniela sobre sus sueños (como el listening D, p. 82). Escucha (puedes oírlo varias veces) y completa con lo que oyes."
+      },
+      {
+        type: "dialogue",
+        text: "Listen and complete the conversation:",
+        choices: ["would live", "lived", "could", "would meet", "were", "had", "would ask", "would learn"],
+        lines: [
+          { who: "Andrés", text: "Daniela, if you could live anywhere in the world, where would you live?" },
+          { who: "Daniela", text: "I {would live} in London. I love the old buildings and the music." },
+          { who: "Andrés", text: "And if you {could} meet any famous person, who would it be?" },
+          { who: "Daniela", text: "I {would meet} Frida Kahlo. I {would ask} her about her paintings." },
+          { who: "Andrés", text: "Cool! What would you do if you {were} a millionaire?" },
+          { who: "Daniela", text: "If I {had} a lot of money, I would travel to Korea and I {would learn} to make kimchi!" }
+        ]
+      },
+      { type: "mc", text: "1. Where would Daniela live?", options: ["In Paris", "In London", "In Korea"], answer: "In London" },
+      { type: "mc", text: "2. Who would Daniela like to meet?", options: ["Frida Kahlo", "Albert Einstein", "A K-pop singer"], answer: "Frida Kahlo" },
+      { type: "mc", text: "3. What would she learn in Korea?", options: ["To speak Korean", "To dance", "To make kimchi"], answer: "To make kimchi" },
+      {
+        type: "note",
+        image: "img/u9-superpower.jpg", imageAlt: "A boy in a Superman shirt",
+        text: "<b>Part 6 · Reading: If I could change my city…</b> Valeria, de Hermosillo, escribe sobre sus deseos (como la lectura F, pp. 83–84). Lee y contesta.<br><br><i>Imagine you had a superpower and you could change anything in your city. What would you do?<br>If I could make one change, I would make the summer shorter! In Hermosillo, it is very hot from May to October. If the summer were shorter, everyone would feel happier and we would play outside more.<br>If I could give people a superpower, I would give everyone the power to fly. If we could fly, there would be no traffic, and nobody would be late for school.<br>If I were the mayor, I would plant a lot of trees in every street. If we had more trees, the city would be cooler and more beautiful.<br>And if I won the lottery, I would build a free English school for kids. If children learned English, they would have more opportunities in the future. It's just a dream, but dreams are important!</i>"
+      },
+      { type: "mc", text: "1. What would Valeria change first?", options: ["She would make the summer shorter", "She would close the schools", "She would build a mall"], answer: "She would make the summer shorter" },
+      { type: "truefalse", text: "2. If people could fly, there would be more traffic.", answer: "False" },
+      { type: "mc", text: "3. What would Valeria do if she were the mayor?", options: ["Plant a lot of trees", "Buy a car", "Travel to space"], answer: "Plant a lot of trees" },
+      { type: "mc", text: "4. What would she build if she won the lottery?", options: ["A big house", "A free English school for kids", "A restaurant"], answer: "A free English school for kids" },
+      { type: "mc", text: "5. \"If I were the mayor…\" Why does it say \"were\" and not \"was\"?", options: ["Because in the second conditional we use \"were\" for all persons", "Because it is the future", "Because it is a question"], answer: "Because in the second conditional we use \"were\" for all persons" },
+      {
+        type: "note",
+        text: "<b>Part 7 · Choose the correct form.</b> Recuerda: <b>If + pasado</b>, <b>would + verbo</b>."
+      },
+      { type: "mc", text: "If I ______ a bird, I would fly to the beach.", options: ["am", "were", "will be"], answer: "were" },
+      { type: "mc", text: "She would travel more if she ______ more money.", options: ["has", "had", "have"], answer: "had" },
+      { type: "mc", text: "If we lived in Mazatlán, we ______ swimming every day.", options: ["go", "would go", "went"], answer: "would go" },
+      { type: "mc", text: "They would buy a bigger car if they ______ a big family.", options: ["have", "had", "would have"], answer: "had" },
+      { type: "mc", text: "If he practiced more, he ______ better at soccer.", options: ["would be", "is", "was"], answer: "would be" },
+      {
+        type: "note",
+        text: "<b>Part 8 · Complete.</b> Escribe el verbo entre paréntesis en la forma correcta: pasado después de <b>if</b> y <b>would + verbo</b> en el resultado."
+      },
+      { type: "fill", text: "If I ______ (have) more free time, I would learn to play the guitar.", answer: "had" },
+      { type: "fill", text: "If she ______ (be) taller, she would play basketball.", answer: "were" },
+      { type: "fill", text: "If we won the lottery, we ______ (buy) a ranch.", answer: "would buy", acceptableAny: ["would buy", "'d buy"] },
+      { type: "fill", text: "If he ______ (study) harder, he would get better grades.", answer: "studied" },
+      { type: "fill", text: "I ______ (learn) Japanese if I went to Japan.", answer: "would learn", acceptableAny: ["would learn", "'d learn"] },
+      {
+        type: "note",
+        text: "<b>Part 9 · Unscramble.</b> Put the words in order."
+      },
+      { type: "unscramble", text: "Put the words in order:", words: ["lottery,", "If", "would", "I", "the", "travel", "won", "I"], answer: "If I won the lottery, I would travel" },
+      { type: "unscramble", text: "Put the words in order:", words: ["you,", "I", "If", "would", "were", "study", "I"], answer: "If I were you, I would study" },
+      { type: "unscramble", text: "Put the words in order:", words: ["could", "If", "fly,", "I", "would", "I", "go", "to", "Paris"], answer: "If I could fly, I would go to Paris" },
+      {
+        type: "note",
+        text: "<b>Part 10 · Shadowing.</b> Habla EN VOZ ALTA al mismo tiempo que escuchas."
+      },
+      { type: "shadowing", sentence: "If I won the lottery, I would buy a ranch." },
+      { type: "shadowing", sentence: "If I were you, I would practice every day." },
+      { type: "shadowing", sentence: "If I had a superpower, I would fly." },
+      { type: "shadowing", sentence: "If I could travel in time, I would visit the future." },
+      {
+        type: "note",
+        text: "<b>Part 11 · Speaking.</b> Contesta en voz alta con oraciones completas, usando <b>would</b> (como las preguntas de la p. 80)."
+      },
+      {
+        type: "speaking",
+        mode: "open",
+        text: "What would you do if you won the lottery?",
+        keywords: ["would", "I'd"],
+        minWords: 6,
+        hint: "like 'If I won the lottery, I would buy a house for my family'",
+        sampleAnswer: "If I won the lottery, I would buy a house for my family."
+      },
+      {
+        type: "speaking",
+        mode: "open",
+        text: "If you could have any superpower, what would it be?",
+        keywords: ["would", "I'd"],
+        minWords: 6,
+        hint: "like 'If I could have a superpower, I would fly'",
+        sampleAnswer: "If I could have a superpower, I would be invisible."
+      },
+      {
+        type: "speaking",
+        mode: "open",
+        text: "If you were an animal, which animal would you be? Why?",
+        keywords: ["would", "were", "I'd"],
+        minWords: 6,
+        hint: "like 'If I were an animal, I would be a dolphin because I love the sea'",
+        sampleAnswer: "If I were an animal, I would be an eagle because I could fly."
+      }
+    ]
+  }
 ];
 
+// Escapa comillas para usar un texto dentro de value="..." (una opción con "were" se cortaba y nunca contaba como correcta).
+function attrEsc(v){ return String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;'); }
 let currentUnit = null;
 let userAnswers = {};
 let practicedAnswers = {};
@@ -2923,7 +3259,7 @@ function renderQuiz(){
           sel.className = 'dlg-blank';
           sel.dataset.qIndex = i;
           sel.dataset.blank = b;
-          sel.innerHTML = '<option value="">— ? —</option>' + q.choices.map(c => `<option value="${c}">${c}</option>`).join('');
+          sel.innerHTML = '<option value="">— ? —</option>' + q.choices.map(c => `<option value="${attrEsc(c)}">${c}</option>`).join('');
           if (userAnswers[i][b]) sel.value = userAnswers[i][b];
           sel.onchange = e => { userAnswers[i][b] = e.target.value; };
           row.appendChild(sel);
@@ -2939,7 +3275,7 @@ function renderQuiz(){
         const label = document.createElement('label');
         label.className = 'option';
         label.dataset.qIndex = i;
-        label.innerHTML = `<input type="radio" name="q${i}" value="${opt}"> <span>${opt}</span>`;
+        label.innerHTML = `<input type="radio" name="q${i}" value="${attrEsc(opt)}"> <span>${opt}</span>`;
         if (userAnswers[i] === opt) label.querySelector('input').checked = true;
         label.querySelector('input').onchange = (e) => { userAnswers[i] = e.target.value; };
         opts.appendChild(label);
@@ -2962,7 +3298,7 @@ function renderQuiz(){
         const label = document.createElement('label');
         label.className = 'option';
         label.dataset.qIndex = i;
-        label.innerHTML = `<input type="radio" name="q${i}" value="${opt}"> <span>${opt}</span>`;
+        label.innerHTML = `<input type="radio" name="q${i}" value="${attrEsc(opt)}"> <span>${opt}</span>`;
         if (userAnswers[i] === opt) label.querySelector('input').checked = true;
         label.querySelector('input').onchange = (e) => { userAnswers[i] = e.target.value; };
         opts.appendChild(label);
@@ -3052,7 +3388,7 @@ function renderQuiz(){
         select.className = 'match-select';
         select.dataset.qIndex = i;
         select.innerHTML = `<option value="">— choose —</option>` +
-          pair.options.map(o => `<option value="${o}">${o}</option>`).join('');
+          pair.options.map(o => `<option value="${attrEsc(o)}">${o}</option>`).join('');
         if (userAnswers[i][pIdx]) select.value = userAnswers[i][pIdx];
         select.onchange = (e) => { userAnswers[i][pIdx] = e.target.value; };
         row.appendChild(term);
@@ -3833,7 +4169,7 @@ function checkAnswers(){
       });
       correctCount += ok;
       if (ok === answers.length) {
-        fb.textContent = '✓ Correct! All the modals are in the right place.';
+        fb.textContent = '✓ Correct! All the answers are in the right place.';
         fb.className = 'feedback ok';
         lockQuestion(i);
         if ((wrongChecks[i] || 0) < REVEAL_AFTER_WRONG)
@@ -4242,14 +4578,24 @@ function startSession(){
   const info = box.querySelector('#genInfo'), btn = box.querySelector('#genBtn'), st = box.querySelector('#genStatus');
   const items = ttsAllItems();
   const missing = [];
+  // Se revisan de 10 en 10 (antes uno por uno: con cientos de audios tardaba
+  // más de un minuto y el botón seguía gris, 3 dic 2026).
   (async () => {
-    for (const [file, it] of items) {
-      try { const r = await fetch(TTS_DIR + file, { method: 'HEAD', cache: 'no-store' }); if (!r.ok) missing.push([file, it]); }
-      catch (e) { missing.push([file, it]); }
+    const list = [...items];
+    let checked = 0;
+    for (let k = 0; k < list.length; k += 10) {
+      await Promise.all(list.slice(k, k + 10).map(async ([file, it]) => {
+        try { const r = await fetch(TTS_DIR + file, { method: 'HEAD', cache: 'no-store' }); if (!r.ok) missing.push([file, it]); }
+        catch (e) { missing.push([file, it]); }
+        checked++;
+      }));
+      info.textContent = `Revisando qué audios faltan... ${checked} de ${list.length}`;
     }
-    info.textContent = `La plataforma lee ${items.size} textos. Faltan ${missing.length} audios.`;
+    info.textContent = `La plataforma lee ${items.size} textos. Faltan ${missing.length} audios.` +
+      (missing.length ? '' : ' Todo está completo: no hay nada que generar.');
     btn.disabled = !missing.length;
   })();
+  const timeout = (ms, what) => new Promise((_, bad) => setTimeout(() => bad(new Error(what + ' tardó demasiado. Revisa tu internet y vuelve a intentar.')), ms));
   const loadJsZip = () => window.JSZip ? Promise.resolve() : new Promise((ok, bad) => {
     const el = document.createElement('script');
     el.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
@@ -4259,10 +4605,15 @@ function startSession(){
   const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   btn.onclick = async () => {
     btn.disabled = true;
+    st.textContent = 'Conectando con Azure... espera';
     try {
-      const [SDK, tok] = await Promise.all([loadSpeechSdk(), getAzureToken(), loadJsZip()]).then(r => [r[0], r[1]]);
+      const [SDK, tok] = await Promise.race([
+        Promise.all([loadSpeechSdk(), getAzureToken(), loadJsZip()]).then(r => [r[0], r[1]]),
+        timeout(30000, 'La conexión con Azure')
+      ]);
+      st.textContent = `Generando... 0 de ${missing.length}`;
       const zip = new JSZip();
-      let done = 0, failed = 0;
+      let done = 0, failed = 0, lastErr = null;
       for (const [file, it] of missing) {
         const t = await getAzureToken();
         const cfg = SDK.SpeechConfig.fromAuthorizationToken(t.token, t.region);
@@ -4271,11 +4622,12 @@ function startSession(){
         const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><voice name="${it.voice}">` +
           (it.slow ? `<prosody rate="-40%">${esc(it.text)}</prosody>` : esc(it.text)) + `</voice></speak>`;
         try {
-          const data = await new Promise((ok, bad) => synth.speakSsmlAsync(ssml,
-            r => r.audioData && r.audioData.byteLength ? ok(r.audioData) : bad(new Error(r.errorDetails || 'sin audio')), bad));
+          const data = await Promise.race([new Promise((ok, bad) => synth.speakSsmlAsync(ssml,
+            r => r.audioData && r.audioData.byteLength ? ok(r.audioData) : bad(new Error(r.errorDetails || 'sin audio')), bad)),
+            timeout(30000, 'Un audio')]);
           zip.file('audio-tts/' + file, data);
           done++;
-        } catch (e) { failed++; console.warn(file, e); }
+        } catch (e) { failed++; lastErr = e; console.warn(file, e); }
         synth.close();
         st.textContent = `Generando... ${done + failed} de ${missing.length}${failed ? ` (${failed} con error)` : ''}`;
       }
@@ -4286,7 +4638,10 @@ function startSession(){
         a.download = 'audios-plataforma.zip';
         a.click();
       }
-      st.textContent = `✓ Listo: ${done} audios en audios-plataforma.zip${failed ? ` · ${failed} con error` : ''}. Mándale el ZIP a Claude en el hilo de soporte técnico.`;
+      st.textContent = done
+        ? `✓ Listo: ${done} audios en audios-plataforma.zip (revisa tus Descargas)${failed ? ` · ${failed} con error` : ''}. Mándale el ZIP a Claude en el hilo de la plataforma.`
+        : `⚠ No se generó ningún audio. Error: ${lastErr && lastErr.message || 'desconocido'}`;
+      btn.disabled = false;
     } catch (e) {
       st.textContent = '⚠ No se pudo: ' + (e && e.message || e);
       btn.disabled = false;
